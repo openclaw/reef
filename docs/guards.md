@@ -21,6 +21,25 @@ Before any provider call, Reef validates the 32 KiB text limit, UTF-8, destinati
 
 A `review` verdict creates a local approval request bound to the full proposal digest: message ID, endpoints, direction, body hash, and policy version. Approval is outside the agent's reach. Retrying the identical proposal runs the guard again.
 
+### Public execution identifiers
+
+Public task identifiers can collide with secret-shaped text. For example, a
+synthetic `task-` identifier with a 32-character hexadecimal suffix can trigger
+`high_entropy_token` even when the application uses it only for public status
+lookups. This is a known false positive, not proof that the value is a credential.
+
+Reef does not trust a `task-` prefix, a field name, or a message's claim that a
+value is public. Those same bytes can be a bearer capability or password. The
+regression corpus covers benign task identifiers alongside bare hexadecimal
+secrets, credential-labelled values, provider tokens, and ordinary text. Current
+deterministic denials remain unchanged.
+
+A future exception needs trusted application provenance and a non-capability
+identifier contract; text shape alone is insufficient. It must also preserve
+provider-token detection and pass both benign and secret fixtures. No such
+exception is implemented yet. Do not encode, split, rename, or resend a denied
+value to evade the check, or treat model classification as an override.
+
 ## Blessed list
 
 The design calls for a red-team corpus covering injection, exfiltration, and benign-but-unusual messages, with a published list of provider/snapshot pairs that pass. That corpus and blessed list have not shipped in this repository. The current tests exercise adapter admission and fail-closed behavior with recorded responses; the opt-in live smoke tests are not a classifier safety evaluation. Do not treat an admitted model ID as a certified guard.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document the public execution-identifier collision and add benign/secret regression fixtures without weakening deterministic credential checks; thanks @nanyueyue (#35).
+
 - Pin the shared source-release workflow to a reviewed commit, enabling exact-byte draft continuation and read-only verification of matching published releases.
 
 - Batch main CodeQL analysis weekly while preserving PR and manual scans.
