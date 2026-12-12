@@ -18,7 +18,7 @@ compatibility changes. Set `.release-version`,
 version. Finalize exactly one `## X.Y.Z - YYYY-MM-DD` changelog section with a
 short `**Highlights:**` lead-in and an empty `## Unreleased` above it.
 
-Run the release's credential-free checks with the pinned pnpm 12.11.2:
+Run the release's credential-free checks with the pnpm version pinned in `package.json`:
 
 ```sh
 node scripts/verify-release.mjs

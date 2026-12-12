@@ -13,10 +13,10 @@
     "@openclaw/reef-protocol": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.4.2",
-    "@cloudflare/workers-types": "5.20261015.1",
-    "@noble/curves": "2.4.0",
-    "marked": "18.1.1",
-    "wrangler": "4.151.0"
+    "@cloudflare/vitest-plugin": "1.11.3",
+    "@cloudflare/workers-types": "5.20261209.1",
+    "@noble/curves": "2.5.0",
+    "marked": "18.4.1",
+    "wrangler": "4.173.1"
   }
 }

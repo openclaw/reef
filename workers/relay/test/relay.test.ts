@@ -59,7 +59,7 @@ describe("relay integration", () => {
   });
 
   it("sends the production magic link through the EMAIL binding", async () => {
-    const send = vi.fn(async (_message: EmailMessageBuilder): Promise<EmailSendResult> => ({ messageId: "test-message" }));
+    const send = vi.fn(async (_message: EmailMessage | EmailMessageBuilder): Promise<EmailSendResult> => ({ messageId: "test-message" }));
     const prodEnv = { ...env, DEV_MODE: "0", EMAIL: { send } } as Env;
     const email = `signup-${crypto.randomUUID()}@example.test`;
     const response = await worker.fetch(new Request("https://reefwire.ai/v1/auth/start", {
@@ -76,8 +76,8 @@ describe("relay integration", () => {
       from: { email: "hello@reefwire.ai", name: "Reef" },
       subject: "Your Reef sign-in link",
     });
-    expect(message.html).toMatch(/https:\/\/reefwire\.ai\/welcome#token=[A-Za-z0-9_-]+/);
-    expect(message.text).toMatch(/https:\/\/reefwire\.ai\/welcome#token=[A-Za-z0-9_-]+/);
+    expect("html" in message && message.html).toMatch(/https:\/\/reefwire\.ai\/welcome#token=[A-Za-z0-9_-]+/);
+    expect("text" in message && message.text).toMatch(/https:\/\/reefwire\.ai\/welcome#token=[A-Za-z0-9_-]+/);
   });
 
   it("shares one account across concurrent signup requests for the same email", async () => {
