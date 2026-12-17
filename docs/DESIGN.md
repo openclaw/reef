@@ -61,7 +61,7 @@ People want their agents to talk to their friends' agents — share links, coord
 - `bounded` default: the claw may auto-reply up to 3 turns per conversation thread, under the channel-level bot-loop sliding-window budget (daily cap). It evaluates relevance and pings its human per notification prefs.
 - Every autonomous turn passes the full guard pipeline in both directions and is audit-logged like any other message. Autonomous turns never trigger tool execution beyond the reply itself; URLs are never auto-fetched.
 
-## Envelope (v1)
+## Envelope
 
 ```json
 {
@@ -83,6 +83,21 @@ People want their agents to talk to their friends' agents — share links, coord
 - Replay binding: recipient persists seen `id`s **per peer** and enforces two timestamp bounds — a tight future-skew bound (~5 min, clock skew) and a generous past bound aligned to relay retention (~30 days, so a message delivered days later or a review approved after minutes still verifies). Replay protection is the permanent per-peer `id`→hash binding, not the age window; `id` permanently binds to the first verified envelope hash (Turnwire rule).
 - Delivery is **at-least-once with an idempotent consumer**: the accepted body is retained (encrypted at rest) in the recipient's completion record, so a crash between commit and hand-off re-yields the body on redelivery rather than losing it. The channel plugin dedupes ingress by envelope `id`, making re-delivery of an already-seen message a no-op.
 - Receipts: recipient signs `{id, bodyHash, auditHead, status}` as an acknowledgement, where `status` is `accepted` or `rejected` (with category, e.g. `guard_deny`) — a signed nack lets the relay delete the envelope and the sender learn the outcome. Redelivery of a completed id idempotently returns the cached receipt; sender verifies and records either outcome (`confirm_delivery` semantics).
+- Undeliverable receipt: when a recipient can never open an envelope (the signature does not verify under the pinned key, `to` is not its current `handle#key_epoch`, the envelope is too large or malformed, `v` is unsupported, the ciphertext does not decrypt or parse, or `ts` is past the age bound), it appends an audit entry and acknowledges the envelope with a signed `{id, bodyHash, auditHead, status: "rejected", category: "undeliverable"}` receipt. No body exists, so for this category `bodyHash` carries the SHA-256 (hex) of the canonical signed envelope. The receipt keeps the existing shape, so relays that already validate receipts forward it unchanged. The relay deletes the envelope and the recipient's inbox moves past it. A sender that knows the category treats it as a bounce for that message id. An older sender fails its body-hash check and keeps its delivery-delay notice. Mail the recipient may still open later (a future-dated `ts`, an unapproved or changed peer key, an in-flight replay claim) is not undeliverable and stays queued.
+
+## Envelope v2
+
+In v1 the ciphertext is not bound to the envelope header: the AES-GCM key depends only on the recipient key and `epk`, and there is no associated data. A copy of `epk`, `n` and `ct` placed in a new envelope signed by another pinned friend of the same recipient therefore still decrypts. v2 binds the header into the encryption:
+
+- Same fields and signature as v1, with `"v": 2`.
+- HKDF info is `reef-v2` instead of `reef-v1`.
+- AES-256-GCM associated data is the canonical JSON (the same canonical form the signature uses) of `{v, id, from, to, ts}`. Changing any of those fields after sealing makes decryption fail, so a re-signed copy under another `from`, `id` or `ts` is undeliverable.
+
+Rollout, without a flag day for relays or endpoints:
+
+1. Relays forward `v` 1 and 2, and receivers accept both. Senders keep sending v1. A relay that predates this rejects v2 at send with `invalid_envelope`, so it must be updated before step 2.
+2. Senders send v2. Receivers keep accepting v1 for an announced window.
+3. Receivers refuse v1. The binding is complete only from this step on; until then a v1 ciphertext can still be re-signed.
 
 ## Guard pipeline (both directions, both endpoints)
 

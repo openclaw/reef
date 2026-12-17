@@ -1,7 +1,8 @@
 import { SELF, env, listDurableObjectIds } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { generateIdentity, seal, signRotation } from "@openclaw/reef-protocol";
-import { randomFriendCode } from "../src/crypto.js";
+import { ed25519 } from "@noble/curves/ed25519.js";
+import { base64, canonicalBytes, fromBase64url, generateIdentity, seal, signReceipt, signRotation } from "@openclaw/reef-protocol";
+import { randomFriendCode, sha256Hex } from "../src/crypto.js";
 import worker from "../src/index.js";
 import { api, becomeFriends, bodyOf, createUser, deviceApi, friendshipResponseBody, makeDeviceRequest, mintCode, nextId, receiptFor } from "./helpers.js";
 
@@ -564,6 +565,30 @@ describe("relay integration", () => {
       senderSigningSecretKey: alice.identity.signing.secretKey, recipientEncryptionPublicKey: bob.identity.encryption.publicKey,
     });
     expect((await deviceApi(alice, `/v1/mail/${bob.handle}`, { method: "POST", body: { ...envelope, ct: "A".repeat(50_000) } })).status).toBe(413);
+  });
+
+  it("forwards envelope v2 and undeliverable receipts without reading them", async () => {
+    const alice = await createUser("alice", "open");
+    const bob = await createUser("bob", "open");
+    await becomeFriends(alice, bob);
+    const resign = (version: number) => {
+      const { sig: _sig, ...sealed } = seal({
+        id: nextId(), from: `${alice.handle}#1`, to: `${bob.handle}#1`, body: { text: "sealed" },
+        senderSigningSecretKey: alice.identity.signing.secretKey, recipientEncryptionPublicKey: bob.identity.encryption.publicKey,
+      });
+      const unsigned = { ...sealed, v: version };
+      return { ...unsigned, sig: base64(ed25519.sign(canonicalBytes(unsigned), fromBase64url(alice.identity.signing.secretKey))) };
+    };
+    expect((await deviceApi(alice, `/v1/mail/${bob.handle}`, { method: "POST", body: resign(3) })).status).toBe(400);
+    const envelope = resign(2);
+    expect((await deviceApi(alice, `/v1/mail/${bob.handle}`, { method: "POST", body: envelope })).status).toBe(202);
+
+    const receipt = signReceipt({
+      id: envelope.id, bodyHash: await sha256Hex(canonicalBytes(envelope)), auditHead: "b".repeat(64), status: "rejected", category: "undeliverable",
+    }, bob.identity.signing.secretKey);
+    expect((await deviceApi(bob, `/v1/mail/${alice.handle}/ack`, { method: "POST", body: { id: envelope.id, receipt } })).status).toBe(200);
+    const senderInbox = await bodyOf<{ entries: Array<{ id: string; kind: string; receipt: unknown }> }>(await deviceApi(alice, "/v1/mail?after=0"));
+    expect(senderInbox.entries).toMatchObject([{ id: envelope.id, kind: "receipt", receipt }]);
   });
 
   it("rejects empty, null, and deeply nested mail bodies as validation errors", async () => {
