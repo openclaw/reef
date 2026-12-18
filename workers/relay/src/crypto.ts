@@ -51,7 +51,7 @@ function isEnvelope(value: unknown): value is Envelope {
   const record = value as Record<string, unknown>;
   const keys = ["v", "id", "from", "to", "ts", "epk", "n", "ct", "sig"];
   if (Object.keys(record).length !== keys.length || !keys.every((key) => Object.hasOwn(record, key))) return false;
-  if (record.v !== 1 || typeof record.id !== "string" || !/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(record.id)) return false;
+  if ((record.v !== 1 && record.v !== 2) || typeof record.id !== "string" || !/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(record.id)) return false;
   if (typeof record.from !== "string" || typeof record.to !== "string" || typeof record.ts !== "number" || !Number.isSafeInteger(record.ts) || record.ts < 0) return false;
   if (typeof record.epk !== "string" || typeof record.n !== "string" || typeof record.ct !== "string" || typeof record.sig !== "string") return false;
   if (record.from.length > 80 || record.to.length > 80 || record.epk.length > 46 || record.n.length > 18 || record.ct.length > 44_752 || record.sig.length > 90) return false;

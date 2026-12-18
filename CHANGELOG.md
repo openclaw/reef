@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Forward envelope v2, which binds the signed header into AES-GCM, and document it with the `undeliverable` rejection receipt that keeps an unopenable message from blocking a recipient's inbox; v1 traffic is unchanged.
+
 - Refresh cryptography, Cloudflare tooling, Markdown rendering, Vitest, and Node types within the 24-hour dependency release-age policy while retaining security overrides.
 
 - Document the public execution-identifier collision and add benign/secret regression fixtures without weakening deterministic credential checks; thanks @nanyueyue (#35).

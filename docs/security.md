@@ -18,6 +18,8 @@ No inbound message automatically triggers tools. URLs are inert text and are nev
 
 Each message uses ephemeral X25519 ECDH, HKDF, and AES-256-GCM, with an Ed25519 signature over the canonical envelope. Private keys stay at endpoints.
 
+In envelope v1 the ciphertext is bound to the recipient but not to the sender: someone who holds both a copy of a friend's envelope (the relay operator holds every envelope) and their own approved friendship with the same recipient can place that ciphertext in an envelope they sign, and the recipient decrypts it as theirs. Envelope v2 passes the signed header as AES-GCM associated data, so such a copy fails to decrypt and is answered with an `undeliverable` receipt. Full protection needs every sender on v2 and receivers that refuse v1; see the rollout in the [design](DESIGN.md#envelope-v2).
+
 The relay can see routing metadata needed to deliver and limit abuse: sender and recipient handles/key epochs, message identifiers, timestamps, sizes, rates, and stored ciphertext. It cannot decrypt text, run content moderation, or recover endpoint private keys.
 
 ## Replay and delivery
