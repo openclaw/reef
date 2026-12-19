@@ -2,14 +2,15 @@
 
 ## Unreleased
 
-- Forward envelope v2, which binds the signed header into AES-GCM, and document it with the `undeliverable` rejection receipt that keeps an unopenable message from blocking a recipient's inbox; v1 traffic is unchanged.
+## 0.3.0 - 2026-12-19
 
+**Highlights:** Reef relays now forward both v1 and v2 envelopes. Keep sending v1 until your relay and all intended receivers support v2. The updated guide explains how recipients can use an `undeliverable` receipt to keep their inbox moving.
+
+- Forward v2 envelopes without changing v1 delivery. Document how v2 binds the signed header to the encrypted message and how recipients can reject mail they cannot open. Thanks @obviyus (#48).
 - Refresh cryptography, Cloudflare tooling, Markdown rendering, Vitest, and Node types within the 24-hour dependency release-age policy while retaining security overrides.
-
-- Document the public execution-identifier collision and add benign/secret regression fixtures without weakening deterministic credential checks; thanks @nanyueyue (#35).
-
+- Document the public execution-identifier collision and add benign/secret regression fixtures without weakening deterministic credential checks. Thanks @nanyueyue (#35).
+- Run workspace builds and tests on Node 26.15.1 in CI while continuing to test Node 22 and 24 (#49).
 - Pin the shared source-release workflow to a reviewed commit, enabling exact-byte draft continuation and read-only verification of matching published releases.
-
 - Batch main CodeQL analysis weekly while preserving PR and manual scans.
 
 ## 0.2.1 - 2026-10-16
