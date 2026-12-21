@@ -31,6 +31,36 @@ describe("relay integration", () => {
     await env.DB.prepare("DELETE FROM rate_limits").run();
   });
 
+  it("distinguishes a taken handle from a registry write failure", async () => {
+    const user = await createUser("claimed");
+    const body = {
+      handle: user.handle.toUpperCase(),
+      ed25519_pub: user.identity.signing.publicKey,
+      x25519_pub: user.identity.encryption.publicKey,
+      request_policy: user.policy,
+    };
+    const duplicate = await api("/v1/handles", { method: "POST", session: user.session, body });
+    expect(duplicate.status).toBe(409);
+    await expect(duplicate.json()).resolves.toEqual({ error: "handle_unavailable" });
+
+    const db = new Proxy(env.DB, {
+      get(target, key) {
+        if (key === "prepare") return (sql: string) => {
+          if (sql.includes("INSERT INTO handles")) throw new Error("registry unavailable");
+          return target.prepare(sql);
+        };
+        return Reflect.get(target, key, target);
+      },
+    });
+    const response = await worker.fetch(new Request("https://example.test/v1/handles", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${user.session}` },
+      body: JSON.stringify({ ...body, handle: "available" }),
+    }), { ...env, DB: db });
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({ error: "internal_error" });
+  });
+
   it("serves the site outside the API namespace", async () => {
     const response = await SELF.fetch("https://example.test/");
     expect(response.status).toBe(200);

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Return HTTP 500 for handle registry write failures and reserve HTTP 409 for a name that is already taken.
+- Keep monotonic ULIDs exhausted after counter overflow until the clock advances, so retries cannot produce smaller IDs.
+
 - Refresh Noble, Cloudflare, Markdown and build tooling, including the pinned source-release workflow. Keep the existing Node support range and security overrides.
 
 ## 0.3.0 - 2026-12-19

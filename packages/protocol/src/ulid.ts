@@ -28,11 +28,11 @@ export function createMonotonicUlidFactory(options: UlidFactoryOptions = {}): ()
 }
 
 function increment(value: Uint8Array): void {
-  for (let index = value.length - 1; index >= 0; index--) {
-    value[index] = (value[index]! + 1) & 0xff;
-    if (value[index] !== 0) return;
-  }
-  throw new Error("ULID monotonic overflow");
+  // Leave the exhausted counter intact until the clock advances.
+  const index = value.findLastIndex((byte) => byte !== 255);
+  if (index < 0) throw new Error("ULID monotonic overflow");
+  value[index] = value[index]! + 1;
+  value.fill(0, index + 1);
 }
 
 function encodeTime(time: number): string {

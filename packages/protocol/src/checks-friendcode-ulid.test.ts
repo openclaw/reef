@@ -63,6 +63,27 @@ describe("friend codes", () => {
 });
 
 describe("monotonic ULIDs", () => {
+  it("carries across trailing bytes", () => {
+    const make = createMonotonicUlidFactory({
+      clock: () => 1000,
+      rng: () => new Uint8Array(10).fill(255, 8),
+    });
+    expect(make()).toBe("00000000Z80000000000001ZZZ");
+    expect(make()).toBe("00000000Z80000000000002000");
+  });
+
+  it("stays exhausted across retries and clock rollback until a later millisecond", () => {
+    let now = 1000;
+    const make = createMonotonicUlidFactory({ clock: () => now, rng: () => new Uint8Array(10).fill(255) });
+    const last = make();
+    expect(make).toThrow("ULID monotonic overflow");
+    expect(make).toThrow("ULID monotonic overflow");
+    now--;
+    expect(make).toThrow("ULID monotonic overflow");
+    now = 1001;
+    expect(make() > last).toBe(true);
+  });
+
   it("is deterministic and monotonic with injected clock and rng", () => {
     const make = createMonotonicUlidFactory({ clock: () => 1_000, rng: () => new Uint8Array(10) });
     const first = make();
