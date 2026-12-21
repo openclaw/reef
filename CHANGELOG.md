@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-21
+
+**Highlights:** Handle registration now distinguishes a registry outage from a taken name. Retrying after a ULID counter overflow can no longer produce an earlier ID.
+
 - Return HTTP 500 for handle registry write failures and reserve HTTP 409 for a name that is already taken.
 - Keep monotonic ULIDs exhausted after counter overflow until the clock advances, so retries cannot produce smaller IDs.
-
+- Remove the misleading browser console message that claimed Reef could detect eavesdroppers.
 - Refresh Noble, Cloudflare, Markdown and build tooling, including the pinned source-release workflow. Keep the existing Node support range and security overrides.
 
 ## 0.3.0 - 2026-12-19
