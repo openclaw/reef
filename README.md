@@ -17,7 +17,7 @@ pnpm -r build
 pnpm -r test
 ```
 
-CI tests the declared Node 22 and 24 minimums and the current Node 26 line. Pull
+CI tests patched releases of Node 22, 24 and 26. Pull
 requests run once per update; pushes run CI on `main`. Deployment uses the
 Wrangler version installed from the lockfile.
 

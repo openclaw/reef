@@ -25,8 +25,8 @@
   },
   "dependencies": {
     "@noble/ciphers": "2.5.0",
-    "@noble/curves": "2.5.0",
-    "@noble/hashes": "2.5.0"
+    "@noble/curves": "2.5.1",
+    "@noble/hashes": "2.5.1"
   },
   "devDependencies": {
     "@types/node": "26.6.12"

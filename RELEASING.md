@@ -1,7 +1,7 @@
 # Releasing Reef
 
 Reef ships source releases on GitHub through
-[a pinned `release-source.yml` workflow](https://github.com/openclaw/release-workflows/blob/a3c83188f344414c993f6a5e4b43f16317ffc6f0/.github/workflows/release-source.yml).
+[a pinned `release-source.yml` workflow](https://github.com/openclaw/release-workflows/blob/99313604435007b1bf10d809cf997a12458001e5/.github/workflows/release-source.yml).
 Both workspace packages remain private. There is no npm publication, native
 binary, Homebrew formula, or Sparkle appcast. The workflow attaches frozen-commit
 source tar/zip archives, notes, an inventory, and checksums.
@@ -51,7 +51,7 @@ Dispatch `Release` on the current protected `main` with the version matching its
 metadata and a dated changelog section. `dry_run` defaults to `true`:
 
 ```sh
-gh workflow run release.yml --repo openclaw/reef --ref main -f version=0.2.0 -F dry_run=true
+gh workflow run release.yml --repo openclaw/reef --ref main -f version="$(cat .release-version)" -F dry_run=true
 ```
 
 This checks current main even when that version has an older tag. It neither

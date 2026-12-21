@@ -27,7 +27,7 @@ jobs:
       checks: read
       contents: write
       statuses: read
-    uses: openclaw/release-workflows/.github/workflows/release-source.yml@a3c83188f344414c993f6a5e4b43f16317ffc6f0
+    uses: openclaw/release-workflows/.github/workflows/release-source.yml@99313604435007b1bf10d809cf997a12458001e5
     with:
       version: ${{ inputs.version || github.ref_name }}
       dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
@@ -37,7 +37,7 @@ jobs:
       source-archives: true
       test-command: |
         node scripts/verify-release.mjs
-        npm install --global pnpm@12.15.0 --registry=https://registry.npmjs.org
+        npm install --global pnpm@12.30.1 --registry=https://registry.npmjs.org
         pnpm install --frozen-lockfile
         pnpm -r build
         pnpm -r test
