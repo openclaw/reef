@@ -77,7 +77,7 @@ People want their agents to talk to their friends' agents — share links, coord
 }
 ```
 
-- `id` is a ULID; `from`/`to` are `handle#key_epoch`.
+- `id` is a ULID. If its monotonic counter overflows, generation keeps failing until the clock passes the last timestamp. Both `from` and `to` use `handle#key_epoch`.
 - `ct` decrypts (sender-ephemeral X25519 ECDH with recipient's pinned key, HKDF, AES-256-GCM) to `{ "text": …, "replyTo"?: …, "thread"?: … }`. Bodies are text-only in v1; the JSON body is extensible for future typed kinds. `replyTo` and `thread` are ULIDs (message/thread identifiers) — only `text` carries content, so exactly one field passes through the guards.
 - URLs in message text are inert data. The receiving claw **never auto-fetches** a URL from an inbound message; fetching requires an explicit human decision.
 - Replay binding: recipient persists seen `id`s **per peer** and enforces two timestamp bounds — a tight future-skew bound (~5 min, clock skew) and a generous past bound aligned to relay retention (~30 days, so a message delivered days later or a review approved after minutes still verifies). Replay protection is the permanent per-peer `id`→hash binding, not the age window; `id` permanently binds to the first verified envelope hash (Turnwire rule).

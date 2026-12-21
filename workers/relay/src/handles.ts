@@ -12,12 +12,10 @@ export async function createHandle(value: unknown, session: AccountSession, env:
   const ed25519 = publicKeyField(body, "ed25519_pub");
   const x25519 = publicKeyField(body, "x25519_pub");
   const policy = policyField(body.request_policy);
-  try {
-    await env.DB.prepare("INSERT INTO handles(handle, account_id, ed25519_pub, x25519_pub, key_epoch, request_policy, created) VALUES (?, ?, ?, ?, 1, ?, ?)")
-      .bind(handle, session.accountId, ed25519, x25519, policy, nowSeconds()).run();
-  } catch {
-    throw new HttpError(409, "handle_unavailable");
-  }
+  const claimed = await env.DB.prepare(`INSERT INTO handles(handle, account_id, ed25519_pub, x25519_pub, key_epoch, request_policy, created)
+    VALUES (?, ?, ?, ?, 1, ?, ?) ON CONFLICT(handle) DO NOTHING RETURNING handle`)
+    .bind(handle, session.accountId, ed25519, x25519, policy, nowSeconds()).first<{ handle: string }>();
+  if (!claimed) throw new HttpError(409, "handle_unavailable");
   return json({ handle, key_epoch: 1, request_policy: policy }, 201);
 }
 
