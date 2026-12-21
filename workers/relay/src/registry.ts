@@ -55,7 +55,3 @@ export function mailbox(env: Env, handle: string) {
 export async function purgeFriendshipMailboxes(a: string, b: string, env: Env): Promise<void> {
   await Promise.all([mailbox(env, a).deletePeer(b), mailbox(env, b).deletePeer(a)]);
 }
-
-export function peerFromPair(a: string, b: string, handle: string): string {
-  return a === handle ? b : a;
-}

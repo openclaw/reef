@@ -22,23 +22,19 @@ export async function requestFriend(value: unknown, device: DeviceIdentity, env:
   const target = await getHandle(env.DB, to);
   if (!target) return generic();
   const pair = sortedPair(device.handle, to);
-  const existing = await env.DB.prepare("SELECT status FROM friendships WHERE a_handle = ? AND b_handle = ?")
-    .bind(pair[0], pair[1]).first<{ status: string }>();
-  if (existing?.status === "blocked" || existing?.status === "active" || existing?.status === "pending") return generic();
-  let allowed = false;
+  const existing = await friendshipRow(env.DB, pair);
+  if (existing && existing.status !== "reapprove_required") return generic();
   let vouch: string | null = null;
-  if (target.request_policy === "open") allowed = true;
-  if (target.request_policy === "code-only" && typeof body.code === "string") {
+  if (target.request_policy === "code-only") {
+    if (typeof body.code !== "string") return generic();
     const hash = await sha256Hex(body.code);
     const burned = await env.DB.prepare("DELETE FROM friend_codes WHERE handle = ? AND code_hash = ? AND expires >= ?")
       .bind(to, hash, nowSeconds()).run();
-    allowed = (burned.meta.changes ?? 0) === 1;
-  }
-  if (target.request_policy === "friends-of-friends") {
+    if (burned.meta.changes !== 1) return generic();
+  } else if (target.request_policy === "friends-of-friends") {
     vouch = await mutualFriend(env.DB, device.handle, to);
-    allowed = vouch !== null;
-  }
-  if (!allowed) return generic();
+    if (vouch === null) return generic();
+  } else if (target.request_policy !== "open") return generic();
   await env.DB.prepare(`INSERT INTO friendships(a_handle, b_handle, status, initiated_by, vouch_handle, reapprove_handle, created)
     VALUES (?, ?, 'pending', ?, ?, NULL, ?)
     ON CONFLICT(a_handle, b_handle) DO UPDATE SET status = 'pending', initiated_by = excluded.initiated_by, vouch_handle = excluded.vouch_handle, reapprove_handle = NULL, created = excluded.created
@@ -75,8 +71,7 @@ export async function respondFriend(value: unknown, device: DeviceIdentity, env:
   if (
     typeof body.accept !== "boolean" ||
     !isHandle(peer) ||
-    !Number.isSafeInteger(expectedKeyEpoch) ||
-    (expectedKeyEpoch as number) < 1
+    typeof expectedKeyEpoch !== "number" || !Number.isSafeInteger(expectedKeyEpoch) || expectedKeyEpoch < 1
   ) throw new HttpError(400, "invalid_request");
   const pair = sortedPair(device.handle, peer);
   const friendship = await friendshipRow(env.DB, pair);

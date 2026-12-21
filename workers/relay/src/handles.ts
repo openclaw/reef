@@ -2,7 +2,7 @@ import { verifyRotation, type SignedRotation } from "@openclaw/reef-protocol";
 import { accountSession, type AccountSession } from "./account-auth.js";
 import { deviceIdentity } from "./device-auth.js";
 import { exactObject, HttpError, json, nowSeconds, policyField, publicKeyField, stringField, validateHandle, type RequestData } from "./http.js";
-import { getHandle, mailbox, peerFromPair } from "./registry.js";
+import { getHandle, mailbox } from "./registry.js";
 import type { HandleRow } from "./types.js";
 
 export async function createHandle(value: unknown, session: AccountSession, env: Env): Promise<Response> {
@@ -25,7 +25,7 @@ export async function listOwnHandles(session: AccountSession, env: Env): Promise
   return json({ handles: rows.results });
 }
 
-export async function rotateHandle(handle: string, data: RequestData, request: Request, bearer: string | undefined, env: Env): Promise<Response> {
+export async function rotateHandle(handle: string, data: RequestData, request: Request, env: Env): Promise<Response> {
   validateHandle(handle);
   const current = await getHandle(env.DB, handle);
   if (!current) throw new HttpError(404, "not_found");
@@ -40,7 +40,6 @@ export async function rotateHandle(handle: string, data: RequestData, request: R
     if ((updated.meta.changes ?? 0) !== 1) throw new HttpError(409, "rotation_conflict");
     return json({ handle, key_epoch: rotation.newEpoch, recovery: false });
   }
-  if (!bearer) throw new HttpError(401, "unauthorized");
   const session = await accountSession(request, env);
   if (session.accountId !== current.account_id) throw new HttpError(403, "forbidden");
   const recovery = exactObject(body.recovery, ["newEd25519Pub", "newX25519Pub"]);
@@ -56,9 +55,10 @@ export async function rotateHandle(handle: string, data: RequestData, request: R
       .bind(handle, handle, handle, handle, nextEpoch, ed25519),
   ]);
   if ((results[0]?.meta.changes ?? 0) !== 1) throw new HttpError(409, "rotation_conflict");
-  const peers = await env.DB.prepare("SELECT a_handle, b_handle FROM friendships WHERE reapprove_handle = ? AND status = 'reapprove_required'")
-    .bind(handle).all<{ a_handle: string; b_handle: string }>();
+  const peers = await env.DB.prepare(`SELECT CASE WHEN a_handle = ? THEN b_handle ELSE a_handle END AS peer
+    FROM friendships WHERE reapprove_handle = ? AND status = 'reapprove_required'`)
+    .bind(handle, handle).all<{ peer: string }>();
   await mailbox(env, handle).destroy();
-  await Promise.all(peers.results.map((pair) => mailbox(env, peerFromPair(pair.a_handle, pair.b_handle, handle)).deletePeer(handle)));
+  await Promise.all(peers.results.map(({ peer }) => mailbox(env, peer).deletePeer(handle)));
   return json({ handle, key_epoch: nextEpoch, recovery: true, reapproval_required: peers.results.length });
 }

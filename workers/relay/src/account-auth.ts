@@ -47,11 +47,10 @@ export async function authComplete(value: unknown, env: Env): Promise<Response> 
   const token = stringField(body, "token");
   const hash = await sha256Hex(token);
   const now = nowSeconds();
-  const row = await env.DB.prepare("SELECT account_id FROM auth_tokens WHERE token_hash = ? AND used = 0 AND expires >= ?")
+  const row = await env.DB.prepare(`UPDATE auth_tokens SET used = 1
+    WHERE token_hash = ? AND used = 0 AND expires >= ? RETURNING account_id`)
     .bind(hash, now).first<{ account_id: string }>();
   if (!row) throw new HttpError(401, "invalid_or_expired_token");
-  const used = await env.DB.prepare("UPDATE auth_tokens SET used = 1 WHERE token_hash = ? AND used = 0").bind(hash).run();
-  if ((used.meta.changes ?? 0) !== 1) throw new HttpError(401, "invalid_or_expired_token");
   const session = randomToken();
   await env.DB.prepare("INSERT INTO sessions(token_hash, account_id, expires, created) VALUES (?, ?, ?, ?)")
     .bind(await sha256Hex(session), row.account_id, now + LIMITS.sessionTtlSeconds, now).run();
@@ -59,18 +58,12 @@ export async function authComplete(value: unknown, env: Env): Promise<Response> 
 }
 
 export async function accountSession(request: Request, env: Env): Promise<AccountSession> {
-  const token = sessionToken(request);
+  const token = /^Bearer ([A-Fa-f0-9]{64})$/.exec(request.headers.get("Authorization") ?? "")?.[1];
   if (!token) throw new HttpError(401, "unauthorized");
   const row = await env.DB.prepare("SELECT account_id FROM sessions WHERE token_hash = ? AND expires >= ?")
     .bind(await sha256Hex(token), nowSeconds()).first<{ account_id: string }>();
   if (!row) throw new HttpError(401, "unauthorized");
   return { accountId: row.account_id };
-}
-
-export function sessionToken(request: Request): string | undefined {
-  const authorization = request.headers.get("Authorization");
-  const match = /^Bearer ([A-Fa-f0-9]{64})$/.exec(authorization ?? "");
-  return match?.[1];
 }
 
 function magicLinkHtml(link: string): string {

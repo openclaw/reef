@@ -1,4 +1,4 @@
-import { accountSession, authComplete, authStart, sessionToken } from "./account-auth.js";
+import { accountSession, authComplete, authStart } from "./account-auth.js";
 import { deviceIdentity } from "./device-auth.js";
 import { listFriends, mintCode, removeFriend, reportPeer, requestFriend, respondFriend, setInboundAllowed } from "./friends.js";
 import { createHandle, listOwnHandles, rotateHandle } from "./handles.js";
@@ -45,7 +45,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   const rotationMatch = /^\/v1\/handles\/([^/]+)\/rotate$/.exec(url.pathname);
-  if (request.method === "POST" && rotationMatch) return rotateHandle(decodePathParameter(rotationMatch[1]!), data, request, sessionToken(request), env);
+  if (request.method === "POST" && rotationMatch) return rotateHandle(decodePathParameter(rotationMatch[1]!), data, request, env);
 
   const handler = deviceRoute(request, url, data, env);
   if (!handler) throw new HttpError(404, "not_found");

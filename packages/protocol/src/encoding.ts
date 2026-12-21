@@ -12,19 +12,23 @@ export function decodeUtf8(value: Uint8Array): string {
   return decoder.decode(value);
 }
 
-export function base64url(value: Uint8Array): string {
+function encode(value: Uint8Array, digits: string, padding: string): string {
   let output = "";
   for (let index = 0; index < value.length; index += 3) {
     const a = value[index] ?? 0;
     const b = value[index + 1] ?? 0;
     const c = value[index + 2] ?? 0;
     const bits = (a << 16) | (b << 8) | c;
-    output += alphabet[(bits >>> 18) & 63];
-    output += alphabet[(bits >>> 12) & 63];
-    if (index + 1 < value.length) output += alphabet[(bits >>> 6) & 63];
-    if (index + 2 < value.length) output += alphabet[bits & 63];
+    output += digits[(bits >>> 18) & 63];
+    output += digits[(bits >>> 12) & 63];
+    output += index + 1 < value.length ? digits[(bits >>> 6) & 63] : padding;
+    output += index + 2 < value.length ? digits[bits & 63] : padding;
   }
   return output;
+}
+
+export function base64url(value: Uint8Array): string {
+  return encode(value, alphabet, "");
 }
 
 export function fromBase64url(value: string): Uint8Array {
@@ -49,18 +53,7 @@ export function fromBase64url(value: string): Uint8Array {
 }
 
 export function base64(value: Uint8Array): string {
-  let output = "";
-  for (let index = 0; index < value.length; index += 3) {
-    const a = value[index] ?? 0;
-    const b = value[index + 1] ?? 0;
-    const c = value[index + 2] ?? 0;
-    const bits = (a << 16) | (b << 8) | c;
-    output += base64Alphabet[(bits >>> 18) & 63];
-    output += base64Alphabet[(bits >>> 12) & 63];
-    output += index + 1 < value.length ? base64Alphabet[(bits >>> 6) & 63] : "=";
-    output += index + 2 < value.length ? base64Alphabet[bits & 63] : "=";
-  }
-  return output;
+  return encode(value, base64Alphabet, "=");
 }
 
 export function fromBase64(value: string): Uint8Array {
