@@ -1,16 +1,14 @@
-import { canonicalBytes, canonicalJson, fromBase64, fromBase64url, parseHandleEpoch, type Envelope } from "@openclaw/reef-protocol";
+import { canonicalBytes, fromBase64, fromBase64url, hex, parseHandleEpoch, utf8, type Envelope } from "@openclaw/reef-protocol";
 
-const encoder = new TextEncoder();
 const FRIEND_CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
 export async function sha256Hex(value: string | Uint8Array): Promise<string> {
-  const bytes = typeof value === "string" ? encoder.encode(value) : value;
-  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", ownedBuffer(bytes))), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const bytes = typeof value === "string" ? utf8(value) : value;
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", ownedBuffer(bytes))));
 }
 
-export function randomToken(bytes = 32): string {
-  const value = crypto.getRandomValues(new Uint8Array(bytes));
-  return Array.from(value, (byte) => byte.toString(16).padStart(2, "0")).join("");
+export function randomToken(): string {
+  return hex(crypto.getRandomValues(new Uint8Array(32)));
 }
 
 export function randomFriendCode(
@@ -31,19 +29,13 @@ export async function verifyEd25519(publicKey: string, signature: string, messag
 }
 
 function ownedBuffer(value: Uint8Array): ArrayBuffer {
-  const copy = new Uint8Array(value.byteLength);
-  copy.set(value);
-  return copy.buffer;
+  return new Uint8Array(value).buffer;
 }
 
 export async function verifyEnvelopeForRelay(value: unknown, senderPublicKey: string): Promise<boolean> {
   if (!isEnvelope(value)) return false;
   const { sig, ...unsigned } = value;
   return verifyEd25519(senderPublicKey, sig, canonicalBytes(unsigned), false);
-}
-
-export function canonicalSize(value: unknown): number {
-  return encoder.encode(canonicalJson(value)).byteLength;
 }
 
 function isEnvelope(value: unknown): value is Envelope {

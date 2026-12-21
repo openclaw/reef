@@ -1,6 +1,5 @@
 import { randomBytes } from "@noble/hashes/utils.js";
-
-const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+import { crockford, crockfordBytes } from "./crockford.js";
 
 export interface UlidFactoryOptions {
   clock?: () => number;
@@ -23,7 +22,7 @@ export function createMonotonicUlidFactory(options: UlidFactoryOptions = {}): ()
     } else {
       increment(randomness);
     }
-    return encodeTime(lastTime) + encodeRandom(randomness);
+    return crockford(BigInt(lastTime), 10) + crockfordBytes(randomness);
   };
 }
 
@@ -33,25 +32,4 @@ function increment(value: Uint8Array): void {
   if (index < 0) throw new Error("ULID monotonic overflow");
   value[index] = value[index]! + 1;
   value.fill(0, index + 1);
-}
-
-function encodeTime(time: number): string {
-  let value = BigInt(time);
-  let output = "";
-  for (let index = 0; index < 10; index++) {
-    output = CROCKFORD[Number(value & 31n)]! + output;
-    value >>= 5n;
-  }
-  return output;
-}
-
-function encodeRandom(bytes: Uint8Array): string {
-  let value = 0n;
-  for (const byte of bytes) value = (value << 8n) | BigInt(byte);
-  let output = "";
-  for (let index = 0; index < 16; index++) {
-    output = CROCKFORD[Number(value & 31n)]! + output;
-    value >>= 5n;
-  }
-  return output;
 }

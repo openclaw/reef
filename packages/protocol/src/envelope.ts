@@ -122,16 +122,18 @@ export async function openClaimed(options: OpenOptions): Promise<ClaimedOpenResu
   const envelope = validateEnvelope(options.envelope);
   if (!options.senderSigningPublicKey) throw new NotPinnedError();
   const { sig, ...unsigned } = envelope;
-  let validSignature = false;
+  let validSignature: boolean;
   try {
     validSignature = ed25519.verify(fromBase64(sig), canonicalBytes(unsigned), decodeKey(options.senderSigningPublicKey));
-  } catch {}
+  } catch {
+    throw new BadSignatureError();
+  }
   if (!validSignature) throw new BadSignatureError();
   if (envelope.v !== 1) throw new MalformedError();
   validateEnvelopeMetadata(envelope.id, envelope.from, envelope.to, envelope.ts);
   if (envelope.to !== options.self) throw new WrongRecipientError();
   const peer = parseHandleEpoch(envelope.from).handle;
-  const hash = hex(sha256(canonicalBytes(envelope)));
+  const hash = envelopeHash(envelope);
   const claim = await options.replayStore.claim(peer, envelope.id, hash);
   if (claim === "mismatch") throw new ReplayedError("replay id binding mismatch");
   if (claim === "in_flight") throw new ReplayedError("in flight");

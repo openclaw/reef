@@ -131,6 +131,9 @@ describe("relay integration", () => {
     const linked = await env.DB.prepare("SELECT COUNT(*) AS count FROM sessions WHERE account_id = ?")
       .bind(accounts.results[0]!.id).first<{ count: number }>();
     expect(linked?.count).toBe(5);
+    const consumed = await env.DB.prepare("SELECT COUNT(*) AS count FROM auth_tokens WHERE account_id = ? AND used = 1")
+      .bind(accounts.results[0]!.id).first<{ count: number }>();
+    expect(consumed?.count).toBe(5);
   });
 
   it("fails closed without logging sign-in links when production email is unavailable", async () => {

@@ -16,6 +16,13 @@ async function pull(box: ReturnType<typeof mailbox>, after = 0) {
 describe("mailbox receipt cap", () => {
   const now = Math.floor(Date.now() / 1000);
 
+  it("does not acknowledge or delete a receipt in place of a message", async () => {
+    const box = mailbox("receipt-only");
+    await box.enqueue("peer", "id", "receipt", "{}", now);
+    expect(await box.acknowledge("peer", "id", "{}", now)).toEqual({ result: "missing" });
+    expect((await pull(box)).entries).toMatchObject([{ kind: "receipt", id: "id" }]);
+  });
+
   it("queues a message after 200 receipts", async () => {
     const box = mailbox("receipts-do-not-block-messages");
     for (let index = 0; index < 200; index += 1) {

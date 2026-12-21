@@ -1,5 +1,4 @@
 export type RequestPolicy = "code-only" | "friends-of-friends" | "open";
-export type FriendshipStatus = "pending" | "active" | "blocked" | "reapprove_required";
 
 export interface HandleRow {
   handle: string;
@@ -16,7 +15,7 @@ export interface FriendshipRow {
   b_handle: string;
   a_inbound_allowed: 0 | 1;
   b_inbound_allowed: 0 | 1;
-  status: FriendshipStatus;
+  status: "pending" | "active" | "blocked" | "reapprove_required";
   initiated_by: string;
   vouch_handle: string | null;
   reapprove_handle: string | null;

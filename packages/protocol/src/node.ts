@@ -1,4 +1,4 @@
-import { replayKey, validateCompletion, type ReplayRecord } from "./replay-state.js";
+import { classifyClaim, copyCompletion, replayKey, validateCompletion, type ReplayRecord } from "./replay-state.js";
 import { createSerialQueue } from "./serial.js";
 import { mkdir, open as openFile, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -81,17 +81,10 @@ export class FileReplayStore implements ReplayStore {
     return this.#withLock(async () => {
       await this.#load();
       const key = replayKey(peer, id);
-      const existing = this.#bindings.get(key);
-      if (existing === undefined) {
-        await this.#append({ op: "claim", peer, id, envelopeHash });
-        this.#bindings.set(key, { envelopeHash, state: "in_flight" });
-        return "new";
-      }
-      if (existing.envelopeHash !== envelopeHash) return "mismatch";
-      if (existing.state === "completed" || existing.state === "consumed") return "duplicate";
-      if (existing.state === "in_flight") return "in_flight";
+      const claim = classifyClaim(this.#bindings.get(key), envelopeHash);
+      if (claim !== "new") return claim;
       await this.#append({ op: "claim", peer, id, envelopeHash });
-      existing.state = "in_flight";
+      this.#bindings.set(key, { envelopeHash, state: "in_flight" });
       return "new";
     });
   }
@@ -139,11 +132,7 @@ export class FileReplayStore implements ReplayStore {
   async completed(peer: string, id: string): Promise<CompletedReplay | undefined> {
     return this.#withLock(async () => {
       await this.#load();
-      const existing = this.#bindings.get(replayKey(peer, id));
-      if (existing?.state !== "completed" || existing.receipt === undefined) return undefined;
-      return existing.body === undefined
-        ? { receipt: structuredClone(existing.receipt) }
-        : { receipt: structuredClone(existing.receipt), body: structuredClone(existing.body) };
+      return copyCompletion(this.#bindings.get(replayKey(peer, id)));
     });
   }
 
@@ -219,18 +208,16 @@ async function readJsonl<T>(path: string): Promise<T[]> {
     const contents = await readFile(path, "utf8");
     const lines = contents.split("\n");
     const records: T[] = [];
-    let characterOffset = 0;
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index]!;
-      const lineStart = characterOffset;
-      characterOffset += line.length + (index < lines.length - 1 ? 1 : 0);
       if (line.length === 0) continue;
       try {
         records.push(JSON.parse(line) as T);
       } catch (error) {
         // Only an unterminated tail can be a torn write; never erase a corrupt record.
         if (index !== lines.length - 1) throw error;
-        await truncateDurably(path, new TextEncoder().encode(contents.slice(0, lineStart)).length);
+        const prefix = contents.slice(0, contents.lastIndexOf("\n") + 1);
+        await truncateDurably(path, Buffer.byteLength(prefix));
         return records;
       }
     }

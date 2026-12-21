@@ -2,12 +2,11 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { appendAudit, type AuditStore } from "./audit.js";
 import { canonicalBytes } from "./canonical.js";
 import { deterministicChecks } from "./checks.js";
-import { bodyHash, openClaimed, ReplayedError, seal, validateEnvelopeMetadata, validateMessageBody, type Envelope, type MessageBody } from "./envelope.js";
+import { bodyHash, openClaimed, ReplayedError, seal, validateEnvelopeMetadata, validateMessageBody, type Envelope, type MessageBody, type OpenOptions, type SealOptions } from "./envelope.js";
 import { fromBase64url, hex } from "./encoding.js";
 import { admitVerdict, type GuardAdapter, type GuardDirection, type GuardRequest, type Verdict } from "./guard.js";
 import { parseHandleEpoch } from "./identity.js";
 import { signReceipt, type SignedReceipt } from "./receipts.js";
-import type { ReplayStore } from "./replay.js";
 
 export interface ReviewRequest {
   id: string;
@@ -47,16 +46,7 @@ interface GuardedPipelineOptions {
   reviewGate?: ReviewGate;
 }
 
-export interface ComposeOutboundOptions extends GuardedPipelineOptions {
-  id: string;
-  from: string;
-  to: string;
-  body: MessageBody;
-  senderSigningSecretKey: string;
-  recipientEncryptionPublicKey: string;
-  ts?: number;
-  rng?: (length: number) => Uint8Array;
-}
+export interface ComposeOutboundOptions extends GuardedPipelineOptions, SealOptions {}
 
 export interface OutboundResult {
   envelope: Envelope;
@@ -88,16 +78,8 @@ export async function composeOutbound(options: ComposeOutboundOptions): Promise<
   return { envelope, verdict };
 }
 
-export interface ComposeInboundOptions extends GuardedPipelineOptions {
-  envelope: Envelope;
-  self: string;
-  recipientEncryptionSecretKey: string;
+export interface ComposeInboundOptions extends GuardedPipelineOptions, OpenOptions {
   recipientSigningSecretKey: string;
-  senderSigningPublicKey?: string;
-  replayStore: ReplayStore;
-  now?: number;
-  maxAgeSeconds?: number;
-  maxFutureSkewSeconds?: number;
 }
 
 export type InboundResult =

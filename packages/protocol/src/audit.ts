@@ -102,10 +102,9 @@ export function exportRedactedJsonl(entries: readonly AuditEntry[]): string {
 
 export function decryptAuditText(entry: AuditEntry, auditKey: Uint8Array): AuditEntry {
   const key = validateAuditKey(auditKey);
-  return {
-    ...structuredClone(entry),
-    event: { ...structuredClone(entry.event), payload: decryptSensitive(entry.event.payload, key) },
-  };
+  const copy = structuredClone(entry);
+  copy.event.payload = decryptSensitive(copy.event.payload, key);
+  return copy;
 }
 
 export function createAuditEntry(

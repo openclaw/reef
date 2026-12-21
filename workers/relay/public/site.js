@@ -49,19 +49,10 @@ if (document.querySelector(".hero")) {
   update();
 }
 
-// The tab seals its envelope while you're away.
 const baseTitle = document.title;
 document.addEventListener("visibilitychange", () => {
   document.title = document.hidden ? "◆ channel sealed — Reef" : baseTitle;
 });
-
-// For the crew that opens the hatch.
-console.info(
-  "%c REEF %c channel monitor: no eavesdroppers detected.\n%cE2E encrypted · operator-blind · pinned guards at both ends · https://reefwire.ai/docs/",
-  "background:#ff6f4d;color:#04161b;font-weight:700;border-radius:3px;padding:2px 6px;",
-  "color:#7fd8c4;font-weight:600;",
-  "color:#5f827c;",
-);
 
 const signupForm = document.querySelector("[data-signup-form]");
 

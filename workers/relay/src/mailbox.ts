@@ -12,14 +12,7 @@ interface EntryRow {
   ts: number;
 }
 
-interface AckRow {
-  [key: string]: string | number | null;
-  peer: string;
-  id: string;
-  receipt_json: string;
-  ts: number;
-}
-
+type AckResult = { result: "acked" | "cached"; receiptJson: string } | { result: "missing" };
 type EnqueueResult = { result: "queued"; seq: number } | { result: "duplicate" | "capacity" };
 
 export class Mailbox extends DurableObject<Env> {
@@ -83,16 +76,13 @@ export class Mailbox extends DurableObject<Env> {
     return { entries, cursor: entries.at(-1)?.seq ?? after };
   }
 
-  async acknowledge(peer: string, id: string, receiptJson: string, now: number): Promise<{ result: "acked" | "cached" | "missing"; receiptJson?: string }> {
-    const cached = this.ctx.storage.sql.exec<AckRow>(
-      "SELECT peer, id, receipt_json, ts FROM acks WHERE peer = ? AND id = ?", peer, id,
+  async acknowledge(peer: string, id: string, receiptJson: string, now: number): Promise<AckResult> {
+    const cached = this.ctx.storage.sql.exec<{ receipt_json: string }>(
+      "SELECT receipt_json FROM acks WHERE peer = ? AND id = ?", peer, id,
     ).toArray()[0];
     if (cached) return { result: "cached", receiptJson: cached.receipt_json };
-    const message = this.ctx.storage.sql.exec<EntryRow>(
-      "SELECT seq, peer, id, kind, payload_json, ts FROM entries WHERE peer = ? AND id = ? AND kind = 'message'", peer, id,
-    ).toArray()[0];
-    if (!message) return { result: "missing" };
-    this.ctx.storage.sql.exec("DELETE FROM entries WHERE peer = ? AND id = ? AND kind = 'message'", peer, id);
+    const removed = this.ctx.storage.sql.exec("DELETE FROM entries WHERE peer = ? AND id = ? AND kind = 'message'", peer, id);
+    if (removed.rowsWritten === 0) return { result: "missing" };
     this.ctx.storage.sql.exec("INSERT INTO acks(peer, id, receipt_json, ts) VALUES (?, ?, ?, ?)", peer, id, receiptJson, now);
     await this.scheduleAlarm();
     return { result: "acked", receiptJson };

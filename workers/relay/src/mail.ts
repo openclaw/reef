@@ -1,5 +1,5 @@
-import { formatHandleEpoch, verifyReceipt, type Envelope, type SignedReceipt } from "@openclaw/reef-protocol";
-import { canonicalSize, verifyEnvelopeForRelay } from "./crypto.js";
+import { canonicalBytes, formatHandleEpoch, verifyReceipt, type Envelope, type SignedReceipt } from "@openclaw/reef-protocol";
+import { verifyEnvelopeForRelay } from "./crypto.js";
 import { exactObject, HttpError, json, nowSeconds, stringField } from "./http.js";
 import { LIMITS } from "./limits.js";
 import { consumeRate, getHandle, inboundAllowed, mailbox, requireActiveFriend } from "./registry.js";
@@ -11,7 +11,7 @@ export async function sendMail(peer: string, value: unknown, device: DeviceIdent
   if (value === null || value === undefined || typeof value !== "object") throw new HttpError(400, "invalid_envelope");
   let size: number;
   try {
-    size = canonicalSize(value);
+    size = canonicalBytes(value).byteLength;
   } catch {
     throw new HttpError(400, "invalid_envelope");
   }
@@ -50,7 +50,7 @@ export async function acknowledgeMail(peer: string, value: unknown, device: Devi
   if (receipt?.id !== id || !verifyReceipt(receipt, device.row.ed25519_pub)) throw new HttpError(400, "invalid_receipt");
   const result = await mailbox(env, device.handle).acknowledge(peer, id, JSON.stringify(receipt), nowSeconds());
   if (result.result === "missing") throw new HttpError(404, "not_found");
-  const forwarded = await mailbox(env, peer).enqueue(device.handle, id, "receipt", result.receiptJson!, nowSeconds());
+  const forwarded = await mailbox(env, peer).enqueue(device.handle, id, "receipt", result.receiptJson, nowSeconds());
   if (forwarded.result === "capacity") throw new HttpError(429, "mailbox_full");
-  return json({ result: result.result, receipt: result.receiptJson ? JSON.parse(result.receiptJson) as unknown : undefined });
+  return json({ result: result.result, receipt: JSON.parse(result.receiptJson) });
 }

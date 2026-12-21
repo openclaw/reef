@@ -1,4 +1,4 @@
-import { replayKey, validateCompletion, type ReplayRecord } from "./replay-state.js";
+import { classifyClaim, copyCompletion, replayKey, validateCompletion, type ReplayRecord } from "./replay-state.js";
 import type { MessageBody } from "./envelope.js";
 import type { SignedReceipt } from "./receipts.js";
 
@@ -22,15 +22,9 @@ export class MemoryReplayStore implements ReplayStore {
 
   async claim(peer: string, id: string, envelopeHash: string): Promise<ReplayClaim> {
     const key = replayKey(peer, id);
-    const existing = this.#bindings.get(key);
-    if (existing === undefined) {
-      this.#bindings.set(key, { envelopeHash, state: "in_flight" });
-      return "new";
-    }
-    if (existing.envelopeHash !== envelopeHash) return "mismatch";
-    if (existing.state === "completed" || existing.state === "consumed") return "duplicate";
-    if (existing.state === "in_flight") return "in_flight";
-    existing.state = "in_flight";
+    const claim = classifyClaim(this.#bindings.get(key), envelopeHash);
+    if (claim !== "new") return claim;
+    this.#bindings.set(key, { envelopeHash, state: "in_flight" });
     return "new";
   }
 
@@ -58,10 +52,6 @@ export class MemoryReplayStore implements ReplayStore {
   }
 
   async completed(peer: string, id: string): Promise<CompletedReplay | undefined> {
-    const existing = this.#bindings.get(replayKey(peer, id));
-    if (existing?.state !== "completed" || existing.receipt === undefined) return undefined;
-    return existing.body === undefined
-      ? { receipt: structuredClone(existing.receipt) }
-      : { receipt: structuredClone(existing.receipt), body: structuredClone(existing.body) };
+    return copyCompletion(this.#bindings.get(replayKey(peer, id)));
   }
 }
