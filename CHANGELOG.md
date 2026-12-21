@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refresh Noble, Cloudflare, Markdown and build tooling, including the pinned source-release workflow. Keep the existing Node support range and security overrides.
+
 ## 0.3.0 - 2026-12-19
 
 **Highlights:** Reef relays now forward both v1 and v2 envelopes. Keep sending v1 until your relay and all intended receivers support v2. The updated guide explains how recipients can use an `undeliverable` receipt to keep their inbox moving.
