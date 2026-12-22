@@ -8,12 +8,15 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: deploy-relay
-  cancel-in-progress: true
-
 jobs:
   deploy:
+    # A single source-only release squash needs neither migrations nor a relay deploy.
+    if: >-
+      github.event_name != 'push' || github.event.commits[1] != null ||
+      !startsWith(github.event.head_commit.message, 'chore(release): prepare source-only ')
+    concurrency:
+      group: deploy-relay
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
