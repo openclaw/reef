@@ -439,6 +439,30 @@ describe("relay integration", () => {
     expect(await missing.text()).toBe(await badCode.text());
   });
 
+  it("only lets the named device request a friendship once, even on an open account", async () => {
+    const leo = await createUser("leo");
+    const mira = await createUser("mira");
+    const other = await createUser("other");
+    const mint = async () => bodyOf<{ invite: string }>(await deviceApi(leo, "/v1/friend-invites", {
+      method: "POST", body: { to: mira.handle },
+    }));
+    const request = (user: typeof mira, invite: string) => deviceApi(user, "/v1/friends/request", {
+      method: "POST", body: { to: leo.handle, invite },
+    });
+    const { invite: stale } = await mint();
+    await env.DB.prepare("UPDATE handles SET key_epoch = key_epoch + 1 WHERE handle = ?").bind(mira.handle).run();
+    expect((await request(mira, stale)).status).toBe(400);
+    const { invite } = await mint();
+    expect((await request(other, invite)).status).toBe(400);
+    const attempts = await Promise.all([request(mira, invite), request(mira, invite)]);
+    expect(attempts.map((response) => response.status).sort()).toEqual([202, 400]);
+    const { friendships } = await bodyOf<{ friendships: Array<{ peer: string; status: string }> }>(await deviceApi(leo, "/v1/friends"));
+    expect(friendships).toMatchObject([{ peer: mira.handle, status: "pending" }]);
+    expect((await deviceApi(leo, "/v1/friends/respond", {
+      method: "POST", body: friendshipResponseBody(mira, true, 2),
+    })).status).toBe(200);
+  });
+
   it("enforces code-only, friends-of-friends, and open policies", async () => {
     const alice = await createUser("alice", "open");
     const open = await createUser("open-user", "open");
