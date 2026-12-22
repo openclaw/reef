@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.2 - 2026-12-22
+
+**Highlights:** A blank mail cursor now returns HTTP 400 `invalid_after`. To read the retained inbox from the beginning, omit `after` or set it to zero.
+
 - Reject blank mail polling cursors with HTTP 400 `invalid_after` instead of silently polling from the beginning.
 - Update Wrangler and the Cloudflare Vitest plugin to use matching Worker types and Miniflare builds.
 

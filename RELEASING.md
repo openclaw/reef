@@ -6,9 +6,11 @@ Both workspace packages remain private. There is no npm publication, native
 binary, Homebrew formula, or Sparkle appcast. The workflow attaches frozen-commit
 source tar/zip archives, notes, an inventory, and checksums.
 
-The relay's existing `.github/workflows/deploy-relay.yml` continues to deploy
-pushes to `main`. Release and dry-run workflows do not invoke that deployment,
-apply D1 migrations, or use its Cloudflare credential.
+For a preparation PR that changes only release metadata, notes, or release
+plumbing, squash it as `chore(release): prepare source-only X.Y.Z`. The relay
+workflow skips deployment and D1 migrations for this single-commit push.
+Keep runtime changes in separate PRs. Other pushes to `main` deploy as usual.
+Release and dry-run workflows do not use Cloudflare credentials.
 
 ## Prepare
 
