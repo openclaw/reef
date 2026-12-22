@@ -153,6 +153,17 @@ describe("relay integration", () => {
     }
   });
 
+  it("rejects blank mail cursors and allows an omitted cursor", async () => {
+    const user = await createUser("poller");
+    for (const query of ["?after", "?after=", "?after=%20%09"]) {
+      const response = await deviceApi(user, `/v1/mail${query}`);
+      expect.soft(response.status, query).toBe(400);
+      expect.soft(await bodyOf(response), query).toEqual({ error: "invalid_after" });
+    }
+    expect((await deviceApi(user, "/v1/mail")).status).toBe(200);
+    expect((await deviceApi(user, "/v1/mail?after=0")).status).toBe(200);
+  });
+
   it("runs signup, code pairing, WS/poll delivery, ack, receipt passthrough, and deletion", async () => {
     const alice = await createUser("alice", "open");
     const bob = await createUser("bob", "code-only");

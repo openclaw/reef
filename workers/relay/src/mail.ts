@@ -31,6 +31,7 @@ export async function sendMail(peer: string, value: unknown, device: DeviceIdent
 
 export async function pullMail(url: URL, device: DeviceIdentity, env: Env): Promise<Response> {
   const afterRaw = url.searchParams.get("after") ?? "0";
+  if (!afterRaw.trim()) throw new HttpError(400, "invalid_after");
   const after = Number(afterRaw);
   if (!Number.isSafeInteger(after) || after < 0) throw new HttpError(400, "invalid_after");
   return json(await mailbox(env, device.handle).pull(after));
