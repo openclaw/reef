@@ -130,5 +130,6 @@ async function signRequest(identity: IdentityKeyPair, method: string, path: stri
 }
 
 function signedPath(url: URL): string {
-  return url.search ? `${url.pathname}${url.search}` : url.pathname;
+  const query = url.searchParams.toString();
+  return query ? `${url.pathname}?${query}` : url.pathname;
 }

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reject blank mail polling cursors with HTTP 400 `invalid_after` instead of silently polling from the beginning.
+- Update Wrangler and the Cloudflare Vitest plugin to use matching Worker types and Miniflare builds.
+
 ## 0.3.1 - 2026-12-21
 
 **Highlights:** Handle registration now distinguishes a registry outage from a taken name. Retrying after a ULID counter overflow can no longer produce an earlier ID.
