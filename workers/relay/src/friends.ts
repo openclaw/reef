@@ -50,7 +50,7 @@ export async function requestFriend(value: unknown, device: DeviceIdentity, env:
   let vouch: string | null = null;
   if (target.request_policy === "friends-of-friends") {
     vouch = await mutualFriend(env.DB, device.handle, to);
-    if (vouch === null) return rejected();
+    if (vouch === null && !invite) return rejected();
   } else if (target.request_policy !== "open" && target.request_policy !== "code-only") return rejected();
   if (invite || target.request_policy === "code-only") {
     let hash: string;

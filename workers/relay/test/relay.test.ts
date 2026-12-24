@@ -463,6 +463,26 @@ describe("relay integration", () => {
     })).status).toBe(200);
   });
 
+  it("lets a named invite replace a mutual friend but still requires approval", async () => {
+    const leo = await createUser("leo", "friends-of-friends");
+    const mira = await createUser("mira");
+    const { invite } = await bodyOf<{ invite: string }>(await deviceApi(leo, "/v1/friend-invites", {
+      method: "POST", body: { to: mira.handle },
+    }));
+    const request = (user: typeof mira, link?: string) => deviceApi(user, "/v1/friends/request", {
+      method: "POST", body: { to: leo.handle, invite: link },
+    });
+    await request(mira);
+    expect((await request(mira, "0".repeat(64))).status).toBe(400);
+    expect((await request(await createUser("other"), invite)).status).toBe(400);
+    expect(await bodyOf(await deviceApi(leo, "/v1/friends"))).toMatchObject({ friendships: [] });
+
+    expect((await request(mira, invite)).status).toBe(202);
+    expect(await bodyOf(await deviceApi(leo, "/v1/friends"))).toMatchObject({
+      friendships: [{ peer: mira.handle, status: "pending" }],
+    });
+  });
+
   it("enforces code-only, friends-of-friends, and open policies", async () => {
     const alice = await createUser("alice", "open");
     const open = await createUser("open-user", "open");
