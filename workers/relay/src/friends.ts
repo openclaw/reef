@@ -1,46 +1,72 @@
-import { randomFriendCode, sha256Hex } from "./crypto.js";
+import { randomFriendCode, randomToken, sha256Hex } from "./crypto.js";
 import { exactObject, HttpError, isHandle, json, nowSeconds, publicKeyField, stringField } from "./http.js";
 import { LIMITS } from "./limits.js";
 import { consumeRate, friendshipRow, getHandle, inboundAllowed, mutualFriend, purgeFriendshipMailboxes, requireActiveFriend, sortedPair } from "./registry.js";
-import type { DeviceIdentity, FriendshipRow } from "./types.js";
+import type { DeviceIdentity, FriendshipRow, HandleRow } from "./types.js";
+
+async function storeCode(env: Env, handle: string, hash: string): Promise<number> {
+  const expires = nowSeconds() + LIMITS.friendCodeTtlSeconds;
+  await env.DB.prepare("INSERT INTO friend_codes(handle, code_hash, expires) VALUES (?, ?, ?)")
+    .bind(handle, hash, expires).run();
+  return expires;
+}
 
 export async function mintCode(device: DeviceIdentity, env: Env): Promise<Response> {
   const code = randomFriendCode();
-  const expires = nowSeconds() + LIMITS.friendCodeTtlSeconds;
-  await env.DB.prepare("INSERT INTO friend_codes(handle, code_hash, expires) VALUES (?, ?, ?)")
-    .bind(device.handle, await sha256Hex(code), expires).run();
-  return json({ code, expires });
+  return json({ code, expires: await storeCode(env, device.handle, await sha256Hex(code)) });
+}
+
+async function inviteHash(from: HandleRow, to: HandleRow, invite: string): Promise<string> {
+  const identity = (row: HandleRow) => [row.handle, row.key_epoch, row.ed25519_pub, row.x25519_pub];
+  return "invite:" + await sha256Hex(JSON.stringify([identity(from), identity(to), invite]));
+}
+
+export async function mintInvite(value: unknown, device: DeviceIdentity, env: Env): Promise<Response> {
+  const to = stringField(exactObject(value, ["to"]), "to").toLowerCase();
+  if (!isHandle(to) || to === device.handle) throw new HttpError(400, "invalid_request");
+  const invite = randomToken();
+  const recipient = await getHandle(env.DB, to);
+  const hash = recipient ? await inviteHash(device.row, recipient, invite) : "invite:" + randomToken();
+  return json({ invite, expires: await storeCode(env, device.handle, hash) });
 }
 
 export async function requestFriend(value: unknown, device: DeviceIdentity, env: Env): Promise<Response> {
-  const body = exactObject(value, ["to", "code"], true);
+  const body = exactObject(value, ["to", "code", "invite"], true);
   const to = stringField(body, "to").toLowerCase();
-  const generic = () => json({ status: "pending" }, 202);
+  const invite = body.invite;
+  if (invite !== undefined && (typeof invite !== "string" || !/^[a-f0-9]{64}$/.test(invite) || body.code !== undefined)) {
+    throw new HttpError(400, "invalid_request");
+  }
+  const pending = () => json({ status: "pending" }, 202);
+  const rejected = () => invite ? json({ error: "invalid_invite" }, 400) : pending();
   await consumeRate(env.DB, `friend-requester:${device.handle}`, 3600, LIMITS.friendRequestsPerRequesterHour);
   await consumeRate(env.DB, `friend-target:${to}`, 3600, LIMITS.friendRequestsPerTargetHour);
-  if (!isHandle(to) || to === device.handle) return generic();
+  if (!isHandle(to) || to === device.handle) return rejected();
   const target = await getHandle(env.DB, to);
-  if (!target) return generic();
+  if (!target) return rejected();
   const pair = sortedPair(device.handle, to);
   const existing = await friendshipRow(env.DB, pair);
-  if (existing && existing.status !== "reapprove_required") return generic();
+  if (existing && (invite || existing.status !== "reapprove_required")) return rejected();
   let vouch: string | null = null;
-  if (target.request_policy === "code-only") {
-    if (typeof body.code !== "string") return generic();
-    const hash = await sha256Hex(body.code);
+  if (target.request_policy === "friends-of-friends") {
+    vouch = await mutualFriend(env.DB, device.handle, to);
+    if (vouch === null && !invite) return rejected();
+  } else if (target.request_policy !== "open" && target.request_policy !== "code-only") return rejected();
+  if (invite || target.request_policy === "code-only") {
+    let hash: string;
+    if (invite) hash = await inviteHash(target, device.row, invite);
+    else if (typeof body.code === "string") hash = await sha256Hex(body.code);
+    else return rejected();
     const burned = await env.DB.prepare("DELETE FROM friend_codes WHERE handle = ? AND code_hash = ? AND expires >= ?")
       .bind(to, hash, nowSeconds()).run();
-    if (burned.meta.changes !== 1) return generic();
-  } else if (target.request_policy === "friends-of-friends") {
-    vouch = await mutualFriend(env.DB, device.handle, to);
-    if (vouch === null) return generic();
-  } else if (target.request_policy !== "open") return generic();
-  await env.DB.prepare(`INSERT INTO friendships(a_handle, b_handle, status, initiated_by, vouch_handle, reapprove_handle, created)
+    if (burned.meta.changes !== 1) return rejected();
+  }
+  const result = await env.DB.prepare(`INSERT INTO friendships(a_handle, b_handle, status, initiated_by, vouch_handle, reapprove_handle, created)
     VALUES (?, ?, 'pending', ?, ?, NULL, ?)
     ON CONFLICT(a_handle, b_handle) DO UPDATE SET status = 'pending', initiated_by = excluded.initiated_by, vouch_handle = excluded.vouch_handle, reapprove_handle = NULL, created = excluded.created
     WHERE friendships.status = 'reapprove_required'`)
     .bind(pair[0], pair[1], device.handle, vouch, nowSeconds()).run();
-  return generic();
+  return result.meta.changes === 1 ? pending() : rejected();
 }
 
 export async function respondFriend(value: unknown, device: DeviceIdentity, env: Env): Promise<Response> {

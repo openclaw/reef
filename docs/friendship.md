@@ -10,6 +10,14 @@ Reef is pairwise in v1. Handles are unlisted: there is no directory or search, a
 
 The owner chooses a tier during setup and may change it later. Relay-side per-account and per-pair limits reduce request abuse without inspecting content.
 
+## Invite links
+
+In OpenClaw, go to **Settings → Channels → Reef friends**. Enter your friend's exact handle, create a link and share it privately. Your friend opens it in OpenClaw or pastes it into **Reef friends**. Check each other's handles before you both approve.
+
+A link is single-use and tied to both devices. A forwarded link cannot connect another account. If either device changes keys, create a new link. Reef keeps handles unlisted, so getting a link does not confirm the handle exists. With `friends-of-friends`, the person you invite can use the link to send a request without a mutual friend, but you still decide whether to approve it.
+
+If **Reef friends** is missing, update OpenClaw. If your relay does not support links yet, use the friend code commands below.
+
 ## Pairing and pinning
 
 A valid request becomes an OpenClaw pairing event. It is never processed as a chat message. The recipient sees the handle, pairing code, and key fingerprint, then approves or rejects it through the normal pairing flow.

@@ -1,6 +1,6 @@
 import { accountSession, authComplete, authStart } from "./account-auth.js";
 import { deviceIdentity } from "./device-auth.js";
-import { listFriends, mintCode, removeFriend, reportPeer, requestFriend, respondFriend, setInboundAllowed } from "./friends.js";
+import { listFriends, mintCode, mintInvite, removeFriend, reportPeer, requestFriend, respondFriend, setInboundAllowed } from "./friends.js";
 import { createHandle, listOwnHandles, rotateHandle } from "./handles.js";
 import { decodePathParameter, HttpError, json, readRequestData, type RequestData } from "./http.js";
 import { LIMITS } from "./limits.js";
@@ -58,6 +58,7 @@ type DeviceHandler = (device: DeviceIdentity) => Promise<Response>;
 
 function deviceRoute(request: Request, url: URL, data: RequestData, env: Env): DeviceHandler | undefined {
   if (request.method === "POST" && url.pathname === "/v1/friend-codes") return (device) => mintCode(device, env);
+  if (request.method === "POST" && url.pathname === "/v1/friend-invites") return (device) => mintInvite(data.json, device, env);
   if (request.method === "POST" && url.pathname === "/v1/friends/request") return (device) => requestFriend(data.json, device, env);
   if (request.method === "POST" && url.pathname === "/v1/friends/respond") return (device) => respondFriend(data.json, device, env);
   if (request.method === "GET" && url.pathname === "/v1/friends") return (device) => listFriends(device, env);
