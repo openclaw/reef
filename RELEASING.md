@@ -1,7 +1,7 @@
 # Releasing Reef
 
 Reef ships source releases on GitHub through
-[a pinned `release-source.yml` workflow](https://github.com/openclaw/release-workflows/blob/99313604435007b1bf10d809cf997a12458001e5/.github/workflows/release-source.yml).
+[a pinned `release-source.yml` workflow](https://github.com/openclaw/release-workflows/blob/647e723d6e55a329614665b2d0ace005aace7ad1/.github/workflows/release-source.yml).
 Both workspace packages remain private. There is no npm publication, native
 binary, Homebrew formula, or Sparkle appcast. The workflow attaches frozen-commit
 source tar/zip archives, notes, an inventory, and checksums.
